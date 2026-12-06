@@ -31,15 +31,69 @@ char *str8_convert(str8 str) {
     cstr[str.size] = '\0';
     return cstr;
 }
+// Returns the split index in str where `target_line` (1-based) ends,
+// or str.size if the string ends before `target_line`,
+// or UINT32_MAX if `target_line` is invalid (0) or margins are invalid.
+uint32 str8_split_index_for_line(str8 str, float startx, float endx,
+                                 char cmp, uint32 target_line) {
+    if (endx <= startx || target_line == 0 || str.str == NULL || str.size == 0) {
+        return UINT32_MAX;
+    }
 
-uint32 str8_lines_used(str8 str, float startx, float endx, char cmp) {
+    size_t max_width = (size_t)(endx - startx);
+    if (max_width == 0) {
+        return UINT32_MAX;
+    }
+
+    uint32 current_line = 1;
+    size_t line_start = 0;
+    uint32 last_delim_idx = UINT32_MAX;
+
+    for (uint32 i = 0; i < str.size; i++) {
+        size_t current_len = (size_t)(i - line_start);
+
+        if (current_len > max_width) {
+            uint32 split_at;
+            if (last_delim_idx != UINT32_MAX && last_delim_idx >= line_start) {
+                // Break at the last delimiter on this line
+                split_at = last_delim_idx;
+                line_start = (size_t)last_delim_idx + 1;
+            } else {
+                return UINT32_MAX;
+            }
+
+            if (current_line == target_line) {
+                return split_at;
+            }
+
+            current_line++;
+            last_delim_idx = UINT32_MAX;
+            // Re-evaluate character i on the new line
+            i = (uint32)(line_start - 1);
+            continue;
+        }
+
+        if (str.str[i] == cmp) {
+            last_delim_idx = i;
+        }
+    }
+
+    // If the text finishes on or before target_line, return end of string
+    if (current_line <= target_line) {
+        return str.size;
+    }
+
+    return UINT32_MAX;
+}
+/*uint32 str8_split_in_lines(str8 str, float startx, float endx, char cmp,
+                           uint32 lines) {
     if (endx < startx) {
         printf("Brochacho end margin has to be more than start margin\n");
         exit(1);
     }
     size_t max_width = (size_t)(endx - startx);
     if (str.size < (uint32)max_width) {
-        return 1;
+        return NULL;
     }
 
     uint32 used = 1;
@@ -57,6 +111,8 @@ uint32 str8_lines_used(str8 str, float startx, float endx, char cmp) {
             } else {
                 last_space = i;
             }
+            if (used == lines)
+                return i;
         }
         used_chars++;
     }
@@ -65,5 +121,5 @@ uint32 str8_lines_used(str8 str, float startx, float endx, char cmp) {
         used++;
     }
 
-    return used;
-}
+    return NULL;
+}*/
