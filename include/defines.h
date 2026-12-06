@@ -30,9 +30,7 @@ typedef struct {
 str8 str8_substr(str8 str, uint64 start, uint64 end);
 bool8 str8_compare(str8 str1, str8 str2);
 char *str8_convert(str8 str);
-uint32 str8_split_in_lines(str8 str, float startx, float endx, char cmp,
-                           uint32 lines);
-uint32 str8_split_index_for_line(str8 str, float startx, float endx,
-                                 char cmp, uint32 target_line);
+uint32 str8_split_sentence_for_line(str8 str, float width,
+                                    char cmp, uint32 target_line);
 
 #endif /* DEFINES_H */

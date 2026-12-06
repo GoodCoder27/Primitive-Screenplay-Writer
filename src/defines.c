@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,95 +32,80 @@ char *str8_convert(str8 str) {
     cstr[str.size] = '\0';
     return cstr;
 }
-// Returns the split index in str where `target_line` (1-based) ends,
-// or str.size if the string ends before `target_line`,
-// or UINT32_MAX if `target_line` is invalid (0) or margins are invalid.
-uint32 str8_split_index_for_line(str8 str, float startx, float endx,
-                                 char cmp, uint32 target_line) {
-    if (endx <= startx || target_line == 0 || str.str == NULL || str.size == 0) {
+
+static bool8 is_sentence_ender(char c) {
+    return c == '.' || c == '!' || c == '?';
+}
+
+// Finds the end index (exclusive of trailing delimiter) of `target_line`
+// without splitting words across lines, preferring a sentence split on that line.
+uint32 str8_split_sentence_for_line(str8 str, float width,
+                                    char cmp, uint32 target_line) {
+    if (target_line == 0 || str.str == NULL || str.size == 0) {
         return UINT32_MAX;
     }
 
-    size_t max_width = (size_t)(endx - startx);
-    if (max_width == 0) {
+    width /= 7.20f; // width of each character
+    if (width == 0) {
         return UINT32_MAX;
     }
 
     uint32 current_line = 1;
     size_t line_start = 0;
-    uint32 last_delim_idx = UINT32_MAX;
+    size_t last_delim = SIZE_MAX;
 
-    for (uint32 i = 0; i < str.size; i++) {
-        size_t current_len = (size_t)(i - line_start);
+    for (size_t i = 0; i <= str.size; i++) {
+        bool8 at_end = (i == str.size);
+        bool8 is_delim = (!at_end && str.str[i] == cmp);
+        size_t span_len = i - line_start;
 
-        if (current_len > max_width) {
-            uint32 split_at;
-            if (last_delim_idx != UINT32_MAX && last_delim_idx >= line_start) {
-                // Break at the last delimiter on this line
-                split_at = last_delim_idx;
-                line_start = (size_t)last_delim_idx + 1;
-            } else {
+        // If adding this character exceeds max_width, wrap before the current word
+        if (!at_end && span_len > width) {
+            if (last_delim == SIZE_MAX || last_delim <= line_start) {
+                // Word starting at line_start is wider than max_width; cannot split word
                 return UINT32_MAX;
             }
 
+            size_t line_end = last_delim;
             if (current_line == target_line) {
-                return split_at;
+                // 1. Prefer the latest sentence boundary inside [line_start, line_end)
+                for (size_t k = line_end; k > line_start; k--) {
+                    size_t idx = k - 1;
+                    if (is_sentence_ender(str.str[idx])) {
+                        // Include the punctuation mark; split right after it
+                        return (uint32)(idx + 1);
+                    }
+                }
+                // 2. Otherwise split cleanly at the word boundary
+                return (uint32)line_end;
             }
 
             current_line++;
-            last_delim_idx = UINT32_MAX;
-            // Re-evaluate character i on the new line
-            i = (uint32)(line_start - 1);
+            line_start = last_delim + 1;
+            while (line_start < str.size && str.str[line_start] == cmp) {
+                line_start++;
+            }
+            last_delim = SIZE_MAX;
+            i = line_start - 1;
             continue;
         }
 
-        if (str.str[i] == cmp) {
-            last_delim_idx = i;
+        if (is_delim) {
+            last_delim = i;
         }
-    }
 
-    // If the text finishes on or before target_line, return end of string
-    if (current_line <= target_line) {
-        return str.size;
+        if (at_end) {
+            if (current_line == target_line) {
+                for (size_t k = str.size; k > line_start; k--) {
+                    size_t idx = k - 1;
+                    if (is_sentence_ender(str.str[idx])) {
+                        return (uint32)(idx + 1);
+                    }
+                }
+                return (uint32)str.size;
+            }
+        }
     }
 
     return UINT32_MAX;
 }
-/*uint32 str8_split_in_lines(str8 str, float startx, float endx, char cmp,
-                           uint32 lines) {
-    if (endx < startx) {
-        printf("Brochacho end margin has to be more than start margin\n");
-        exit(1);
-    }
-    size_t max_width = (size_t)(endx - startx);
-    if (str.size < (uint32)max_width) {
-        return NULL;
-    }
-
-    uint32 used = 1;
-    uint32 last_space = 0;
-    while (str.str[last_space] != cmp && last_space < str.size) {
-        last_space++;
-    }
-    size_t used_chars = last_space;
-    for (uint32 i = last_space; i < str.size; i++) {
-        if (str.str[i] == cmp) {
-            if (used_chars > max_width) {
-                used_chars = 0;
-                i = i - last_space;
-                used++;
-            } else {
-                last_space = i;
-            }
-            if (used == lines)
-                return i;
-        }
-        used_chars++;
-    }
-
-    if (used_chars > max_width) {
-        used++;
-    }
-
-    return NULL;
-}*/

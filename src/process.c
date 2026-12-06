@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,8 +17,8 @@ static void write_dialogue(struct pdf_doc *pdf, float *y, char* text, char* prl,
     if (writePrl == 1) {
         float height;
         // parenthetical
-        start = 223.2f;
-        pdf_add_text_wrap(pdf, NULL, prl, SIZE, start, *y, PDF_BLACK, 72.0f,
+        start = 216.0f;
+        pdf_add_text_wrap(pdf, NULL, prl, SIZE, start, *y, PDF_BLACK, 144.0f,
                           PDF_ALIGN_LEFT, &height);
         *y -= (height);
     }
@@ -31,8 +32,7 @@ static void write_dialogue(struct pdf_doc *pdf, float *y, char* text, char* prl,
     *y -= (height + 12.0f);
 }
 
-static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct pdf_doc *pdf,
-                 uint32 *lines_written) {
+static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct pdf_doc *pdf) {
     str8 type = entry->type;
     char *text = str8_convert(entry->text);
     float start;
@@ -44,16 +44,16 @@ static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct p
             float check = 0.0f;
             start = 223.2f;
             char* prl_char = str8_convert(prl->text);
-            pdf_add_text_wrap(pdf, NULL, prl_char, SIZE, start, *y, PDF_BLACK, 72.0f, PDF_ALIGN_NO_WRITE, &check);
+            pdf_add_text_wrap(pdf, NULL, prl_char, SIZE, start, *y, PDF_BLACK, 144.0f, PDF_ALIGN_NO_WRITE, &check);
 
             if (*y - check + 12.0f > 72.0f) {            
                 float space_left = *y - check;
                 start = 180.0f;
-                if (check - space_left + 12.0f > 72.0f) {
+                if (space_left + 12.0f > 72.0f) {
                     write_dialogue(pdf, y, text, prl_char, dlg_char, 1);
-                } else if (check - space_left + 12.0f < 72.0f) {
+                } else if (space_left + 12.0f < 72.0f) {
                     uint32 lines_left = (check - 72.0f - 12.0f) / 12;
-                    uint32 used = str8_split_index_for_line(dia->text, start, 432.0f, '.', lines_left);
+                    uint32 used = str8_split_sentence_for_line(dia->text, 252.0f, '.', lines_left);
                     str8 previous = str8_substr(dia->text, 0, used);
                     str8 next     = str8_substr(dia->text, used, dia->text.size-1);
                     char* prev = str8_convert(previous);
@@ -92,14 +92,18 @@ static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct p
 
             if (*y - check + 12.0f > 72.0f) {
                 write_dialogue(pdf, y, text, NULL, dlg_char, 0);
-            } else if (*y - check + 12.0f < 72.0f) {
-                uint32 lines_left = (check - 72.0f - 12.0f) / 12;
-                uint32 used = str8_split_index_for_line(dia->text, start, 432.0f, '.', lines_left);
+            } else if (*y - check + 12.0f < 72.0f && *y - check - 12.0f > 0.0f) {
+                uint32 lines_left = (*y - 72.0f - 12.0f) / 12;
+                printf("%u\n", lines_left);
+                uint32 used = str8_split_sentence_for_line(dia->text, 252.0f, '.', lines_left) + 1;
+                printf("%u\n", used);
                 str8 previous = str8_substr(dia->text, 0, used);
-                str8 next     = str8_substr(dia->text, used, dia->text.size-1);
+                str8 next     = str8_substr(dia->text, used, dia->text.size);
                 char* prev = str8_convert(previous);
                 char* nxt  = str8_convert(next);
 
+                printf("A: %s\n\n", prev);
+                printf("B: %s\n", nxt);
                 write_dialogue(pdf, y, text, NULL, prev, 0);
                 pdf_append_page(pdf);
                 *y = 720.0f;
@@ -123,10 +127,9 @@ static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct p
         }
         free(dlg_char);
     } else if (str8_compare(type, NEW_STR8("TLE")) == 1) {
-        start = 306.0f;
+        start = 266.4f;
         pdf_add_text(pdf, NULL, text, SIZE, start, *y, PDF_BLACK);
         *y -= 24.0f;
-        *lines_written += 2;
     } else {
         start = 108.0f;
         float check = 0.0f;
@@ -136,13 +139,12 @@ static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct p
             pdf_add_text_wrap(pdf, NULL, text, SIZE, start, *y, PDF_BLACK, 432,
                               PDF_ALIGN_LEFT, &height);
             *y -= height + 12.0f;
-            *lines_written += (height / 12.0f);
         } else if (*y - check < 72.0f) {
             uint32 space_left = (*y - 72.0f) / 12;
-            uint32 used = str8_split_index_for_line(entry->text, start, 432.0f, '.', space_left);
-            if (used != UINT32_MAX) {
+            uint32 used = str8_split_sentence_for_line(entry->text, 432.0f, '.', space_left) + 1;
+            if (used != UINT32_MAX && *y - 72.0f > 0) {
                 str8 previous = str8_substr(entry->text, 0, used);
-                str8 next     = str8_substr(entry->text, used, entry->text.size-1);
+                str8 next     = str8_substr(entry->text, used, entry->text.size);
                 char* prev = str8_convert(previous);
                 char* nxt  = str8_convert(next);
                 pdf_add_text_wrap(pdf, NULL, prev, SIZE, start, *y,
@@ -154,6 +156,11 @@ static void process_pdf(Entry *entry, Entry *prl, Entry *dia, float *y, struct p
                 *y -= height + 12.0f;
                 free(prev);
                 free(nxt);
+            } else {
+                pdf_append_page(pdf);
+                *y = 720.0f;
+                pdf_add_text_wrap(pdf, NULL, text, SIZE, start, *y, PDF_BLACK, 432, PDF_ALIGN_LEFT, &height);
+                *y -= (height + 12.0f);
             }
         } else {
             // from 1.5in (left) to 1.0in (right) = 432 points (6in)
@@ -246,7 +253,6 @@ ScreenPlay *process_file(const char *path) {
 void screen_play_process(ScreenPlay *play, struct pdf_doc *pdf) {
     pdf_append_page(pdf);
     float y = 720.0f;
-    uint32 lines_written = 0;
 
     for (uint32 i = 0; i < play->shots; i++) {
         if (str8_compare(play->entries[i].type, NEW_STR8("DLG")) == 1 ||
@@ -255,14 +261,14 @@ void screen_play_process(ScreenPlay *play, struct pdf_doc *pdf) {
         }
         if (str8_compare(play->entries[i].type, NEW_STR8("CHR")) == 1) {
             if (i + 2 < play->shots && str8_compare(play->entries[i+1].type, NEW_STR8("PRL"))) {
-                process_pdf(&play->entries[i], &play->entries[i+1], &play->entries[i+2], &y, pdf, &lines_written);
+                process_pdf(&play->entries[i], &play->entries[i+1], &play->entries[i+2], &y, pdf);
                 i += 2;
             } else if (i + 1 < play->shots) {
-                process_pdf(&play->entries[i], NULL, &play->entries[i+1], &y, pdf, &lines_written);
+                process_pdf(&play->entries[i], NULL, &play->entries[i+1], &y, pdf);
                 i += 1;
             }
         } else {
-            process_pdf(&play->entries[i], NULL, NULL, &y, pdf, &lines_written);
+            process_pdf(&play->entries[i], NULL, NULL, &y, pdf);
         }
     }
 }

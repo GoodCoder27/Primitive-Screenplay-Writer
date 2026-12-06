@@ -15,7 +15,7 @@ struct pdf_doc *set_up_pdf(struct pdf_info info);
 void required_margins(struct pdf_doc *pdf);
 
 int32 main(void) {
-    ScreenPlay *play = process_file("./test.md");
+    ScreenPlay *play = process_file("./test2.md");
     struct pdf_info info = {
         .creator = "Vlad",
         .producer = "Vlad",
