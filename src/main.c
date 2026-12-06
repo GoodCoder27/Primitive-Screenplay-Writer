@@ -14,19 +14,27 @@
 struct pdf_doc *set_up_pdf(struct pdf_info info);
 void required_margins(struct pdf_doc *pdf);
 
-int32 main(void) {
-    ScreenPlay *play = process_file("./test2.md");
+int32 main(int argc, char **argv) {
+    char* path;
+    char* output;
+    if (argc < 3) {
+        printf("Usage script [input path] [output path]\n");
+        return 1;
+    } else {
+        path = argv[1];
+        output = argv[2];
+    }
+    ScreenPlay *play = process_file(path);
     struct pdf_info info = {
-        .creator = "Vlad",
-        .producer = "Vlad",
+        .creator = "Name",
+        .producer = "Name",
         .title = "Script",
-        .author = "Vlad",
+        .author = "Name",
         .subject = "Script",
-        .date = "Today",
     };
     struct pdf_doc *pdf = set_up_pdf(info);
     screen_play_process(play, pdf);
-    if (pdf_save(pdf, "output.pdf") < 0) {
+    if (pdf_save(pdf, output) < 0) {
         printf("could not save the pdf\n");
         exit(1);
     }
@@ -46,16 +54,4 @@ struct pdf_doc *set_up_pdf(struct pdf_info info) {
 
     pdf_set_font(pdf, "Courier");
     return pdf;
-}
-
-void required_margins(struct pdf_doc *pdf) {
-    pdf_add_line(pdf, NULL, 108, 720, 540, 720, 5, PDF_BLACK); /* top */
-    pdf_add_line(pdf, NULL, 108, 72, 540, 72, 5, PDF_BLACK);   /* bottom */
-    pdf_add_line(pdf, NULL, 108, 720, 108, 72, 5, PDF_BLACK);  /* left */
-    pdf_add_line(pdf, NULL, 540, 720, 540, 72, 5, PDF_BLACK);  /* right */
-    pdf_add_line(pdf, NULL, 266.4, 700, 338.4, 700, 5,
-                 PDF_BLACK); /* character */
-    pdf_add_line(pdf, NULL, 223.2, 690, 295.2, 690, 5,
-                 PDF_BLACK); /* parentheticals */
-    pdf_add_line(pdf, NULL, 180, 680, 432, 680, 5, PDF_BLACK); /* dialogue */
 }
